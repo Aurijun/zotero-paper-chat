@@ -1,0 +1,84 @@
+#paper-chat-settings-content {
+  min-width: 0;
+}
+
+#paper-chat-settings-content .paper-chat-settings-help {
+  opacity: .78;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#paper-chat-settings-content > .paper-chat-settings-help {
+  margin: 0 0 16px;
+}
+
+#paper-chat-settings-content .paper-chat-fields {
+  display: grid;
+  grid-template-columns: minmax(6rem, max-content) minmax(0, 1fr);
+  gap: 14px 16px;
+  align-items: start;
+}
+
+#paper-chat-settings-content .paper-chat-fields > label {
+  padding-block-start: 7px;
+  font-weight: 600;
+}
+
+#paper-chat-settings-content input {
+  width: 100%;
+  min-width: 0;
+  min-height: 30px;
+  box-sizing: border-box;
+  padding: 5px 9px;
+}
+
+#paper-chat-settings-content .paper-chat-field {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+#paper-chat-settings-content .paper-chat-settings-footer {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-block-start: 12px;
+  margin-block-start: 16px;
+  border-block-start: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+
+#paper-chat-settings-content .paper-chat-settings-actions {
+  margin-inline-start: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#paper-chat-settings-content button {
+  min-height: 30px;
+  padding: 4px 12px;
+  border-radius: 5px;
+}
+
+#paper-chat-model-save {
+  color: AccentColorText;
+  background-color: AccentColor;
+  border: 1px solid transparent;
+  font-weight: 600;
+}
+
+#paper-chat-model-save:disabled { opacity: .6; }
+
+#paper-chat-settings-status[data-error="true"] {
+  color: light-dark(#a22020, #ff9f9f);
+}
+
+@media (max-width: 540px) {
+  #paper-chat-settings-content .paper-chat-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+}
+
+#paper-chat-key::placeholder { opacity: .8; letter-spacing: .08em; }
