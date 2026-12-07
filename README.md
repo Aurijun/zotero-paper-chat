@@ -4,7 +4,7 @@
 
 | 适用版本 | 安装包 | 模型接口 |
 | --- | --- | --- |
-| Zotero 10.x | [论文问答 1.0.9（XPI）](dist/zotero-paper-chat-1.0.9.xpi) | OpenAI 兼容的 Chat Completions |
+| Zotero 10.x | [论文问答 1.0.11（XPI）](https://github.com/Aurijun/zotero-paper-chat/releases/download/v1.0.11/zotero-paper-chat-1.0.11.xpi) | OpenAI 兼容的 Chat Completions |
 
 本文截图来自隔离的 Zotero 测试环境，论文和模型回答均为演示内容。截图中的地址、模型名和星号密钥仅用于说明表单位置，请填写你自己的服务配置。
 
@@ -12,7 +12,7 @@
 
 1. 保存上方的 `.xpi` 安装包。
 2. 在 Zotero 菜单中打开 **工具 → 插件**。
-3. 点击插件管理器右上角的齿轮，选择 **从文件安装插件…**（Install Plugin From File…），选中 `zotero-paper-chat-1.0.9.xpi`。
+3. 点击插件管理器右上角的齿轮，选择 **从文件安装插件…**（Install Plugin From File…），选中 `zotero-paper-chat-1.0.11.xpi`。
 4. 安装完成后，用 Zotero 内置阅读器打开一份 PDF。通过同样的方式安装新版可覆盖旧版，已有的模型地址、模型名称和密钥会保留。
 
 ## 2. 配置模型
@@ -33,7 +33,7 @@
 
 1. 在文库里双击 PDF 附件，用 Zotero 内置阅读器打开。
 2. 如果右侧栏已收起，先点击阅读器右上角的侧栏切换按钮。
-3. 点击最右侧的 **紫色对话图标**。新 PDF 没有对话时，输入区就在「论文问答」标题下方。
+3. 点击最右侧的 **紫色对话图标**。新 PDF 没有对话时，输入区就在「论文问答」标题下方。标题右侧的箭头可随时展开或折叠问答区。
 
 ![PDF 阅读器右侧的紫色论文问答图标，以及新会话的输入区](docs/images/02-open-paper-chat.png)
 
@@ -59,7 +59,7 @@
 
 ## 5. 看回答、跳到出处
 
-回答支持 Markdown 排版，包含粗体、标题、列表、引用块、代码块和表格。紫色「问」代表你的提问，青绿色「答」代表模型回答。
+回答支持 Markdown 排版，包括粗体、标题、列表、引用块、代码块和表格。扩展语法支持 `==高亮==`、`H~2~O`、`X^2^`、任务清单、行内及独立公式（`$...$` 和 `$$...$$`）、脚注、`<kbd>` 键帽和 `<details>` 折叠区。紫色「问」代表你的提问，青绿色「答」代表模型回答。
 
 正文旁的小上标是 PDF 页码。例如点击上标 **²** 会跳到 PDF 第 2 页，能定位的引用原文会以半透明灰蓝色高亮。点击 PDF 空白处可清除高亮。遇到无法定位字符的片段时，仍可用上标跳到对应页。高亮只用于阅读定位，不会添加到批注列表。
 
@@ -100,4 +100,4 @@
 
 ## 从源码打包
 
-源码位于 `src`。在项目目录运行 `python build.py`，可在 `dist` 生成与清单版本对应的 XPI。Markdown 渲染依赖随插件打包的 [markdown-it 15.0.3](https://www.npmjs.com/package/markdown-it/v/15.0.3)，许可证随包附带。
+源码位于 `src`。在项目目录运行 `python build.py`，可在 `dist` 生成与清单版本对应的 XPI。Markdown 渲染依赖随插件打包的 [markdown-it 15.0.3](https://www.npmjs.com/package/markdown-it/v/15.0.3)，并使用 [markdown-it-footnote](https://www.npmjs.com/package/markdown-it-footnote/v/4.0.0) 和 [KaTeX](https://www.npmjs.com/package/katex/v/0.19.1) 渲染脚注和公式，许可证随包附带。
