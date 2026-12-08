@@ -31,7 +31,7 @@ async function startup({ rootURI }) {
   });
   tabObserver = Zotero.Notifier.registerObserver({
     notify(event, _type, ids) {
-      if (event !== "select") return;
+      if (event !== "select" && event !== "load") return;
       for (const id of ids) {
         setTimeout(() => ensureTabPanel(id), 0);
         setTimeout(() => ensureTabPanel(id, 5), 400);
@@ -45,25 +45,7 @@ async function startup({ rootURI }) {
     header: { l10nID: "paper-chat-panel", icon },
     sidenav: { l10nID: "paper-chat-sidenav", icon },
     onInit({ doc, body }) {
-      if (!localized.has(doc)) {
-        doc.l10n.addResourceIds(["paper-chat.ftl"]);
-        const style = doc.createElementNS(HTML, "style");
-        style.textContent = `
-          collapsible-section[custom][data-pane$="-paper-chat"] > .head > .twisty {
-            opacity: 1 !important;
-            visibility: visible !important;
-          }
-        `;
-        doc.documentElement.append(style);
-        const context = doc.getElementById("zotero-context-pane");
-        const observer = new doc.defaultView.MutationObserver(() => {
-          const tabID = doc.defaultView.Zotero_Tabs?.selectedID;
-          const liveBody = sectionBody(doc, tabID);
-          if (liveBody && !liveBody.querySelector(".paper-chat")) mountPanel(liveBody, tabID);
-        });
-        if (context) observer.observe(context, { childList: true, subtree: true });
-        localized.set(doc, { observer, style });
-      }
+      attachWindow(doc);
       setTimeout(() => mountPanel(body), 0);
     },
     onItemChange({ body, tabType, setEnabled }) {
@@ -83,6 +65,53 @@ async function startup({ rootURI }) {
       body.paperChatCleanup?.();
     },
   });
+  // Zotero can restore PDF tabs while the first main window is still loading.
+  void Zotero.uiReadyPromise.then(() => {
+    if (!paneID) return;
+    for (const win of Zotero.getMainWindows()) onMainWindowLoad({ window: win });
+  }).catch(error => Zotero.logError(error));
+}
+
+function attachWindow(doc) {
+  if (localized.has(doc)) return;
+  const context = doc.getElementById("zotero-context-pane");
+  if (!context) return;
+  doc.l10n.addResourceIds(["paper-chat.ftl"]);
+  const style = doc.createElementNS(HTML, "style");
+  style.textContent = `
+    collapsible-section[custom][data-pane$="-paper-chat"] > .head > .twisty {
+      opacity: 1 !important;
+      visibility: visible !important;
+    }
+  `;
+  doc.documentElement.append(style);
+  const observer = new doc.defaultView.MutationObserver(() => {
+    const tabID = doc.defaultView.Zotero_Tabs?.selectedID;
+    const liveBody = sectionBody(doc, tabID);
+    if (liveBody && !liveBody.querySelector(".paper-chat")) mountPanel(liveBody, tabID);
+  });
+  observer.observe(context, { childList: true, subtree: true });
+  localized.set(doc, { observer, style });
+}
+
+function onMainWindowLoad({ window }) {
+  if (!paneID) return;
+  attachWindow(window.document);
+  const tabID = window.Zotero_Tabs?.selectedID;
+  if (tabID) ensureTabPanel(tabID);
+}
+
+function onMainWindowUnload({ window }) {
+  detachWindow(window.document);
+}
+
+function detachWindow(doc) {
+  const resources = localized.get(doc);
+  if (!resources) return;
+  resources.observer.disconnect();
+  resources.style.remove();
+  doc.l10n?.removeResourceIds(["paper-chat.ftl"]);
+  localized.delete(doc);
 }
 
 function shutdown(_, reason) {
@@ -94,12 +123,8 @@ function shutdown(_, reason) {
   if (tabObserver) Zotero.Notifier.unregisterObserver(tabObserver);
   if (reason === APP_SHUTDOWN) return;
   if (paneID) Zotero.ItemPaneManager.unregisterSection(paneID);
-  for (const [doc, { observer, style }] of localized) {
-    observer.disconnect();
-    style.remove();
-    doc.l10n?.removeResourceIds(["paper-chat.ftl"]);
-  }
-  localized.clear();
+  paneID = null;
+  for (const doc of localized.keys()) detachWindow(doc);
 }
 
 function words(text) {
@@ -350,7 +375,12 @@ function sectionBody(doc, tabID) {
 function ensureTabPanel(tabID, attempts = 20) {
   if (!paneID || !localized.size) return;
   for (const doc of localized.keys()) {
-    const body = sectionBody(doc, tabID);
+    let body = sectionBody(doc, tabID);
+    if (!body && doc.defaultView?.Zotero_Tabs?.selectedID === tabID) {
+      const details = doc.getElementById(tabID + "-context");
+      details?.renderCustomSections();
+      body = sectionBody(doc, tabID);
+    }
     if (body && mountPanel(body, tabID)) return;
     if (attempts > 0 && doc.defaultView?.Zotero_Tabs?.selectedID === tabID) {
       setTimeout(() => ensureTabPanel(tabID, attempts - 1), 100);
@@ -408,7 +438,10 @@ function renderPanel(body, tabID) {
       border-radius: 6px; min-height: 30px; padding: 5px 9px;
     }
     .paper-chat .composer :is(input, textarea) { width: 100%; min-width: 0; }
-    .paper-chat .composer textarea { resize: vertical; min-height: 62px; line-height: 1.45; }
+    .paper-chat .composer textarea {
+      resize: none;
+      min-height: 62px; max-height: min(26vh, 170px); line-height: 1.45;
+    }
     .paper-chat .composer button { cursor: pointer; }
     .paper-chat .composer button:disabled { opacity: .55; cursor: default; }
     .paper-chat .composer :is(button, select):not(:disabled):hover {
@@ -447,7 +480,14 @@ function renderPanel(body, tabID) {
       display: block; text-align: start; width: 100%; white-space: nowrap;
     }
     .paper-chat .status { font-size: .92em; overflow-wrap: anywhere; }
-    .paper-chat .messages { flex: 1 1 0; min-block-size: 0; overflow: auto; min-width: 0; }
+    .paper-chat .messages {
+      flex: 1 1 0; min-block-size: 0; overflow: auto; min-width: 0;
+      overflow-anchor: none;
+    }
+    .paper-chat .messages :is(article, article *) { user-select: text !important; }
+    .paper-chat .messages :is(button, input) { user-select: none !important; }
+    .paper-chat .turn:last-child { min-block-size: 100%; }
+    .paper-chat .turn + .turn { border-block-start: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
     .paper-chat .pending { color: light-dark(#4e5b6d, #bbc8d8); }
     .paper-chat .pending .dots { display: inline-block; min-width: 1.1em; animation: paper-chat-pulse 1s alternate infinite; }
     .paper-chat .sending { animation: paper-chat-enter .18s ease-out; }
@@ -510,12 +550,24 @@ function renderPanel(body, tabID) {
     }
     .paper-chat .citation:hover { text-decoration: underline; }
   `, root);
-  const messages = element("div", "", root, { class: "messages", "aria-label": "对话", "aria-live": "polite" });
+  const messages = element("div", "", root, { class: "messages", "aria-label": "对话", "aria-live": "polite", tabindex: "0" });
   const status = element("div", "", root, { class: "status", role: "status", hidden: "hidden" });
   const composer = element("div", "", root, { class: "composer", "aria-label": "提问" });
   const question = element("textarea", "", composer, {
     rows: "2", maxlength: "4000", placeholder: "输入论文问题…", "aria-label": "论文问题",
   });
+  function resizeDraft() {
+    question.style.removeProperty("height");
+    if (!question.value || !question.clientWidth) return;
+    question.style.height = "0px";
+    question.style.minHeight = "0";
+    const style = doc.defaultView.getComputedStyle(question);
+    const verticalBorder = parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
+    const height = Math.ceil(question.scrollHeight + verticalBorder);
+    question.style.removeProperty("min-height");
+    question.style.height = height + "px";
+  }
+  question.addEventListener("input", resizeDraft);
   const fields = element("div", "", composer, { class: "composer-fields" });
   const pageField = element("div", "", fields, { class: "composer-field" });
   const rangeID = "paper-chat-range-" + tabID;
@@ -591,6 +643,7 @@ function renderPanel(body, tabID) {
   const stop = element("button", "停止", actions, { type: "button" });
   const send = element("button", "发送", actions, { type: "button", class: "send", title: "Ctrl+Enter" });
   let observed;
+  const rendered = new Map();
   function chatFor(itemID) {
     if (!chats.has(itemID)) {
       chats.set(itemID, { turns: [], listeners: new Set(), status: "" });
@@ -613,6 +666,7 @@ function renderPanel(body, tabID) {
     if (!viewport) return;
     const header = root.getBoundingClientRect().top - section.getBoundingClientRect().top;
     root.style.setProperty("--paper-chat-height", Math.max(192, Math.floor(viewport - header - 2)) + "px");
+    resizeDraft();
   });
   if (scrollPane && section) resize.observe(scrollPane);
   body.paperChatTab = tabID;
@@ -643,16 +697,31 @@ function renderPanel(body, tabID) {
     messages.hidden = !hasHistory;
     clear.disabled = Boolean(chat?.controller) || !hasHistory;
     showStatus(chat?.status || "");
-    messages.replaceChildren();
-    for (const turn of chat?.turns || []) {
-      const user = element("article", "", messages, turn.pending ? { class: "sending" } : {});
-      element("strong", "问", user, { class: "role" });
-      element("div", turn.question, user, { class: "question-text" });
-      const assistant = element("article", "", messages);
-      element("strong", "答", assistant, { class: "role answer-role" });
-      const content = element("div", "", assistant, { class: "answer-text" });
+    const turns = chat?.turns || [];
+    for (const [turn, entry] of rendered) {
+      if (turns.includes(turn)) continue;
+      entry.node.remove();
+      rendered.delete(turn);
+    }
+    for (const turn of turns) {
+      let entry = rendered.get(turn);
+      if (!entry) {
+        const node = element("div", "", messages, { class: "turn" });
+        const user = element("article", "", node, turn.pending ? { class: "sending" } : {});
+        element("strong", "问", user, { class: "role" });
+        element("div", turn.question, user, { class: "question-text" });
+        const assistant = element("article", "", node);
+        element("strong", "答", assistant, { class: "role answer-role" });
+        entry = { node, content: element("div", "", assistant, { class: "answer-text" }) };
+        rendered.set(turn, entry);
+      }
+      if (entry.answer === turn.answer && entry.pending === turn.pending) continue;
+      entry.answer = turn.answer;
+      entry.pending = turn.pending;
+      const { content } = entry;
+      content.replaceChildren();
+      content.classList.toggle("pending", Boolean(turn.pending));
       if (turn.pending || turn.failed) {
-        if (turn.pending) content.classList.add("pending");
         element("span", turn.answer, content);
         if (turn.pending) element("span", "…", content, { class: "dots", "aria-hidden": "true" });
         continue;
@@ -694,8 +763,18 @@ function renderPanel(body, tabID) {
         return true;
       }, href => Zotero.launchURL(href));
     }
-    messages.scrollTop = messages.scrollHeight;
   }
+
+  function revealTurn(turn) {
+    const entry = rendered.get(turn);
+    if (!entry || !root.isConnected) return;
+    const details = section?.closest("item-details");
+    if (details?.scrollToPane) {
+      void details.scrollToPane(section.dataset.pane, "instant").catch(error => Zotero.logError(error));
+    }
+    messages.scrollTop += entry.node.getBoundingClientRect().top - messages.getBoundingClientRect().top;
+  }
+
   body.paperChatSync();
   const notify = chat => chat.listeners.forEach(listener => listener());
   clear.onclick = () => {
@@ -744,7 +823,9 @@ function renderPanel(body, tabID) {
     chat.controller = controller;
     chat.status = "";
     question.value = "";
+    resizeDraft();
     notify(chat);
+    revealTurn(turn);
     try {
       const key = (await modelConfig.savedKey(endpoint))?.password;
       signal.throwIfAborted();
