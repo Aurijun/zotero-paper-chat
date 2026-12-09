@@ -4,7 +4,7 @@
 
 | 适用版本 | 安装包 | 模型接口 |
 | --- | --- | --- |
-| Zotero 10.x | [论文问答 1.0.13（XPI）](https://github.com/Aurijun/zotero-paper-chat/releases/download/v1.0.13/zotero-paper-chat-1.0.13.xpi) | OpenAI 兼容的 Chat Completions |
+| Zotero 10.x | [论文问答 1.0.16（XPI）](https://github.com/Aurijun/zotero-paper-chat/releases/download/v1.0.16/zotero-paper-chat-1.0.16.xpi) | OpenAI 兼容的 Chat Completions |
 
 本文截图来自隔离的 Zotero 测试环境，论文和模型回答均为演示内容。截图中的地址、模型名和星号密钥仅用于说明表单位置，请填写你自己的服务配置。
 
@@ -12,7 +12,7 @@
 
 1. 保存上方的 `.xpi` 安装包。
 2. 在 Zotero 菜单中打开 **工具 → 插件**。
-3. 点击插件管理器右上角的齿轮，选择 **从文件安装插件…**（Install Plugin From File…），选中 `zotero-paper-chat-1.0.13.xpi`。
+3. 点击插件管理器右上角的齿轮，选择 **从文件安装插件…**（Install Plugin From File…），选中 `zotero-paper-chat-1.0.16.xpi`。
 4. 安装完成后，用 Zotero 内置阅读器打开一份 PDF。通过同样的方式安装新版可覆盖旧版，已有的模型地址、模型名称和密钥会保留。
 
 ## 2. 配置模型

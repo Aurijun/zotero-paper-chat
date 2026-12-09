@@ -162,11 +162,24 @@ function selectExcerpts(pages, query, currentPage) {
   return all.filter((_, index) => selected.has(index));
 }
 
-function pdfView(reader) {
-  const view = reader._internalReader?._lastView || reader._internalReader?._primaryView;
-  const application = view?._iframeWindow?.PDFViewerApplication;
+function pdfSource(reader) {
+  const internal = reader._internalReader;
+  const activeView = internal?._lastView;
+  // Reading Mode displays an HTML overlay over the PDF view in the same split.
+  const baseView = internal?._lastViewPrimary === false
+    ? internal._secondaryView : internal?._primaryView;
+  const activePDF = activeView?._iframeWindow?.PDFViewerApplication;
+  const application = activePDF?.pdfDocument
+    ? activePDF : (baseView || internal?._primaryView)?._iframeWindow?.PDFViewerApplication;
   if (!application?.pdfDocument) throw new Error("PDF 尚未准备好，请打开正文后重试。");
-  return application;
+  const readingView = activeView && !activePDF ? activeView : null;
+  const pageIndex = readingView?._getVisiblePageIndex?.();
+  return {
+    application,
+    readingView,
+    page: Number.isInteger(pageIndex) && pageIndex >= 0 && pageIndex < application.pdfDocument.numPages
+      ? pageIndex + 1 : application.pdfViewer.currentPageNumber,
+  };
 }
 
 function pdfCharacterText(char) {
@@ -749,8 +762,9 @@ function renderPanel(body, tabID) {
             let position;
             let application;
             try {
-              application = pdfView(reader);
-              position = await citationPosition(application.pdfDocument, excerpt);
+              const source = pdfSource(reader);
+              application = source.application;
+              if (!source.readingView) position = await citationPosition(application.pdfDocument, excerpt);
             } catch {
               // Page navigation is still available when text geometry cannot be read.
             }
@@ -805,8 +819,7 @@ function renderPanel(body, tabID) {
       model = config.model;
       if (!model) throw new Error("请先在「编辑 → 设置 → 论文问答」中配置模型。");
       endpoint = modelConfig.getEndpoint(config.address);
-      view = pdfView(reader);
-      page = view.pdfViewer.currentPageNumber;
+      ({ application: view, page } = pdfSource(reader));
       pageNumbers = scope === "custom" ? selectedPages(rangeField.value, view.pdfDocument.numPages)
         : scope === "page" ? [page] : null;
     } catch (error) {
